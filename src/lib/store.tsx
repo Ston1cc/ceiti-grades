@@ -11,6 +11,7 @@ import {
 import { fetchReport } from './ceiti';
 import { readPasted, type Report } from './parse';
 import { SAMPLE_REPORT } from './sample-data';
+import { onSharedPage } from './shared-page';
 import { clearAll, getIdnp, readCache, saveIdnp, writeCache } from './storage';
 
 interface State {
@@ -67,17 +68,43 @@ export function GradesProvider({ children }: { children: ReactNode }) {
       const value = await getIdnp();
       const saved = await readCache();
       // The web app has no IDNP, only the last pasted grades.
-      if (!value && !saved) return setState(signedOut);
+      if (!value && !saved) {
+        return setState((s) => (s.mode === 'loading' ? { ...signedOut, error: s.error } : s));
+      }
       idnp.current = value;
-      setState({
-        ...signedOut,
-        mode: 'live',
-        report: saved?.report ?? null,
-        updatedAt: saved?.updatedAt ?? null,
-      });
+      setState((s) =>
+        s.report
+          ? s
+          : {
+              ...signedOut,
+              mode: 'live',
+              report: saved?.report ?? null,
+              updatedAt: saved?.updatedAt ?? null,
+              error: s.error,
+            },
+      );
       await refresh();
     })();
   }, [refresh]);
+
+  useEffect(
+    () =>
+      onSharedPage((page) => {
+        try {
+          const report = readPasted(page);
+          const updatedAt = Date.now();
+          writeCache({ report, updatedAt });
+          setState({ ...signedOut, mode: 'live', report, updatedAt });
+        } catch (error) {
+          setState((s) => ({
+            ...s,
+            mode: s.mode === 'loading' ? 'signedOut' : s.mode,
+            error: (error as Error).message,
+          }));
+        }
+      }),
+    [],
+  );
 
   /** Throws with a readable message when the college rejects the IDNP. */
   const signIn = async (value: string) => {

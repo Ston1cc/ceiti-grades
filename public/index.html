@@ -13,6 +13,12 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <title>%WEB_TITLE%</title>
+    <script>
+      if (location.hash.indexOf('#d=') === 0) {
+        window.sharedPage = location.hash.slice(3);
+        history.replaceState(null, '', location.pathname);
+      }
+    </script>
     <!-- The `react-native-web` recommended style reset: https://necolas.github.io/react-native-web/docs/setup/#root-element -->
     <style id="expo-reset">
       /* These styles make the body full-height */
