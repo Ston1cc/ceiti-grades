@@ -16,6 +16,9 @@ export function TabStack({ title, detail }: { title: string; detail?: string }) 
         headerTintColor: colors.tint as string,
         headerTitleStyle: { color: colors.label as string },
         headerLargeTitleStyle: { color: colors.label as string },
+        ...(Platform.OS === 'web' && {
+          headerTitleStyle: { color: colors.label as string, fontSize: 28, fontWeight: '700' },
+        }),
         contentStyle: { backgroundColor: colors.background },
       }}>
       <Stack.Screen name="index" options={{ title, headerLargeTitleEnabled: true }} />

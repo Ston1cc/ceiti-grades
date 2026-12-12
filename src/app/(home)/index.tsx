@@ -1,10 +1,12 @@
 import SegmentedControl from '@expo/ui/community/segmented-control';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 
 import { Bar, Row, SampleNotice, Screen, Section, T } from '@/components/ui';
+import { UpdateRow } from '@/components/update-row';
 import { formatAverage, overallAverage, subjectAverage, type Group } from '@/lib/averages';
+import { confirmSignOut } from '@/lib/confirm';
 import { useGrades, useReport } from '@/lib/store';
 import { useColors } from '@/lib/theme';
 
@@ -18,7 +20,7 @@ export default function Home() {
   const [filter, setFilter] = useState(0);
   const colors = useColors();
   const report = useReport();
-  const { mode, updatedAt, refreshing, error, refresh, signOut } = useGrades();
+  const { mode, updatedAt, error, signOut } = useGrades();
   const { group } = FILTERS[filter];
   // Subjects without a single mark have no average to show.
   const subjects = report.subjects.filter(
@@ -90,25 +92,16 @@ export default function Home() {
           error ??
           (updatedAt ? `Actualizat ${new Date(updatedAt).toLocaleString('ro-RO')}` : undefined)
         }>
-        {mode === 'live' ? (
-          <Row label="Actualizează notele" onPress={refresh}>
-            <T style={{ color: colors.tint }}>
-              {refreshing ? 'Se actualizează' : 'Actualizează notele'}
-            </T>
-          </Row>
-        ) : null}
+        {mode === 'live' ? <UpdateRow /> : null}
         <Row
-          label="Deconectează"
-          onPress={() =>
-            mode === 'sample'
-              ? signOut()
-              : Alert.alert('Deconectezi?', 'IDNP-ul și notele salvate se șterg de pe telefon.', [
-                  { text: 'Anulează', style: 'cancel' },
-                  { text: 'Deconectează', style: 'destructive', onPress: signOut },
-                ])
-          }>
+          label={Platform.OS === 'web' ? 'Șterge notele' : 'Deconectează'}
+          onPress={() => (mode === 'sample' ? signOut() : confirmSignOut(signOut))}>
           <T style={{ color: colors.tint }}>
-            {mode === 'sample' ? 'Conectează-te cu IDNP' : 'Deconectează'}
+            {mode === 'sample'
+              ? 'Folosește notele tale'
+              : Platform.OS === 'web'
+                ? 'Șterge notele'
+                : 'Deconectează'}
           </T>
         </Row>
       </Section>

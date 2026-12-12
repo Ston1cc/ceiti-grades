@@ -132,3 +132,25 @@ export function parseReport(html: string): Report {
     })),
   };
 }
+
+/** Reads what the iOS Shortcut put on the clipboard: the grade page, plain or Base64. */
+export function readPasted(text: string): Report {
+  let html = text.trim();
+  if (!html) throw new PageError('Clipboardul e gol. Rulează mai întâi Shortcut-ul.');
+  if (!html.startsWith('<')) {
+    try {
+      const binary = atob(html.replace(/\s/g, ''));
+      html = new TextDecoder().decode(Uint8Array.from(binary, (c) => c.charCodeAt(0)));
+    } catch {
+      html = '';
+    }
+    // Ordinary words can decode as Base64 too, so the result has to look like a page.
+    if (!/<[a-z!]/i.test(html)) {
+      throw new PageError('Textul lipit nu vine din Shortcut. Verifică pasul "Base64 Encode".');
+    }
+  }
+  if (!html.includes('id="date-personale"')) {
+    throw new PageError('Pagina lipită nu conține note. Verifică IDNP-ul din Shortcut.');
+  }
+  return parseReport(html);
+}

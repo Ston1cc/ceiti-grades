@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { PageError, parseReport } from '../src/lib/parse.ts';
+import { PageError, parseReport, readPasted } from '../src/lib/parse.ts';
 
 // Invented page with the same markup as the college one.
 const row = (name, value) => `<tr><td><p>${name}</p></td><td><p>${value}</p></td></tr>`;
@@ -51,4 +51,18 @@ test('matches teze and exams of the same semester across years', () => {
 
 test('rejects a page without student data', () => {
   assert.throws(() => parseReport('<p>error</p>'), PageError);
+});
+
+test('reads a pasted page, plain or Base64 with line breaks', () => {
+  const full = page.replace('<div id="date-personale">', '<div id="date-personale">\n');
+  const encoded = Buffer.from(full, 'utf8').toString('base64').replace(/(.{76})/g, '$1\r\n');
+  assert.deepEqual(readPasted(encoded), parseReport(full));
+  assert.deepEqual(readPasted(full), parseReport(full));
+});
+
+test('explains a wrong paste', () => {
+  assert.throws(() => readPasted('  '), /gol/);
+  assert.throws(() => readPasted('salut lume!'), /Shortcut/);
+  assert.throws(() => readPasted('text gresit'), /Base64/);
+  assert.throws(() => readPasted(Buffer.from('<p>x</p>').toString('base64')), /IDNP/);
 });

@@ -7,6 +7,11 @@ Personal project, not affiliated with or endorsed by CEITI.
 - There is no server of our own.
 - Use it only with your own IDNP.
 
+## Web app
+
+A browser cannot read `api.ceiti.md` and the college blocks cloud servers, so on the web an iOS Shortcut
+fetches the page from the phone and you paste it into the app. The steps are on its first screen.
+
 ## Run
 
     npm install

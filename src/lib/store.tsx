@@ -1,5 +1,3 @@
-import { File, Paths } from 'expo-file-system';
-import * as SecureStore from 'expo-secure-store';
 import {
   createContext,
   use,
@@ -9,50 +7,11 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { Platform } from 'react-native';
 
 import { fetchReport } from './ceiti';
-import type { Report } from './parse';
+import { readPasted, type Report } from './parse';
 import { SAMPLE_REPORT } from './sample-data';
-
-const IDNP_KEY = 'idnp';
-// Keychain and file storage do not exist in the browser preview.
-const native = Platform.OS !== 'web';
-
-const cacheFile = () => new File(Paths.cache, 'report.json');
-
-interface Saved {
-  report: Report;
-  updatedAt: number;
-}
-
-async function readCache(): Promise<Saved | null> {
-  try {
-    const file = cacheFile();
-    return file.exists ? (JSON.parse(await file.text()) as Saved) : null;
-  } catch {
-    return null;
-  }
-}
-
-function writeCache(saved: Saved) {
-  try {
-    const file = cacheFile();
-    if (!file.exists) file.create();
-    file.write(JSON.stringify(saved));
-  } catch {
-    // The cache is only a convenience.
-  }
-}
-
-function clearCache() {
-  try {
-    const file = cacheFile();
-    if (file.exists) file.delete();
-  } catch {
-    // Nothing to delete.
-  }
-}
+import { clearAll, getIdnp, readCache, saveIdnp, writeCache } from './storage';
 
 interface State {
   mode: 'loading' | 'signedOut' | 'live' | 'sample';
@@ -72,6 +31,7 @@ const signedOut: State = {
 
 interface Store extends State {
   signIn: (idnp: string) => Promise<void>;
+  importPage: (text: string) => void;
   showSample: () => void;
   refresh: () => Promise<void>;
   signOut: () => Promise<void>;
@@ -80,7 +40,7 @@ interface Store extends State {
 const Context = createContext<Store | null>(null);
 
 export function GradesProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<State>({ ...signedOut, mode: native ? 'loading' : 'signedOut' });
+  const [state, setState] = useState<State>({ ...signedOut, mode: 'loading' });
   const idnp = useRef<string | null>(null);
   // Bumped on sign out, so a late reply cannot bring the grades back.
   const session = useRef(0);
@@ -94,7 +54,7 @@ export function GradesProvider({ children }: { children: ReactNode }) {
       const report = await fetchReport(value);
       if (mine !== session.current) return;
       const updatedAt = Date.now();
-      if (native) writeCache({ report, updatedAt });
+      writeCache({ report, updatedAt });
       setState((s) => ({ ...s, report, updatedAt, refreshing: false }));
     } catch (error) {
       if (mine !== session.current) return;
@@ -103,12 +63,12 @@ export function GradesProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (!native) return;
     (async () => {
-      const value = await SecureStore.getItemAsync(IDNP_KEY).catch(() => null);
-      if (!value) return setState(signedOut);
-      idnp.current = value;
+      const value = await getIdnp();
       const saved = await readCache();
+      // The web app has no IDNP, only the last pasted grades.
+      if (!value && !saved) return setState(signedOut);
+      idnp.current = value;
       setState({
         ...signedOut,
         mode: 'live',
@@ -123,13 +83,17 @@ export function GradesProvider({ children }: { children: ReactNode }) {
   const signIn = async (value: string) => {
     const report = await fetchReport(value);
     const updatedAt = Date.now();
-    if (native) {
-      await SecureStore.setItemAsync(IDNP_KEY, value, {
-        keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
-      });
-      writeCache({ report, updatedAt });
-    }
+    await saveIdnp(value);
+    writeCache({ report, updatedAt });
     idnp.current = value;
+    setState({ ...signedOut, mode: 'live', report, updatedAt });
+  };
+
+  /** Web: the grade page arrives through the clipboard. Throws with a readable message. */
+  const importPage = (text: string) => {
+    const report = readPasted(text);
+    const updatedAt = Date.now();
+    writeCache({ report, updatedAt });
     setState({ ...signedOut, mode: 'live', report, updatedAt });
   };
 
@@ -138,15 +102,12 @@ export function GradesProvider({ children }: { children: ReactNode }) {
   const signOut = async () => {
     session.current += 1;
     idnp.current = null;
-    if (native) {
-      await SecureStore.deleteItemAsync(IDNP_KEY);
-      clearCache();
-    }
+    await clearAll();
     setState(signedOut);
   };
 
   return (
-    <Context value={{ ...state, signIn, showSample, refresh, signOut }}>{children}</Context>
+    <Context value={{ ...state, signIn, importPage, showSample, refresh, signOut }}>{children}</Context>
   );
 }
 
