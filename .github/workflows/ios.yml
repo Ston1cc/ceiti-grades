@@ -15,8 +15,8 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
@@ -32,12 +32,15 @@ jobs:
         run: |
           workspace=$(ls -d ios/*.xcworkspace)
           scheme=$(basename "$workspace" .xcworkspace)
-          set -o pipefail
-          xcodebuild -workspace "$workspace" -scheme "$scheme" \
-            -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+          if ! xcodebuild -workspace "$workspace" -scheme "$scheme" \
+            -configuration Release -sdk iphoneos -destination "generic/platform=iOS" \
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            build | tail -n 200
+            build > xcodebuild.log 2>&1; then
+            grep -E -B2 -A4 "error:|BUILD FAILED|PhaseScriptExecution failed" xcodebuild.log | head -n 200
+            tail -n 60 xcodebuild.log
+            exit 1
+          fi
       - name: Package the .ipa
         run: |
           mkdir Payload
