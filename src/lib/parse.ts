@@ -2,7 +2,25 @@
 // (https://github.com/JaggedGem/PlannerITI, README states MIT).
 import type { Assessment, Group, Subject } from './averages';
 
+export interface PastSubject {
+  name: string;
+  group: Group;
+  sem1: number | null;
+  sem2: number | null;
+  annual: number | null;
+}
+
+export interface PastYear {
+  year: number;
+  subjects: PastSubject[];
+}
+
 export interface Report {
+  /** Study year, 1 to 4. */
+  year?: number;
+  /** Group as written on the page, for example for the timetable. */
+  className?: string;
+  history?: PastYear[];
   /** Semester within the year, 1 or 2. */
   semester: number;
   subjects: Subject[];
@@ -68,6 +86,8 @@ const GENERAL = new Set(
   ].map(key),
 );
 
+export const subjectKey = key;
+
 const groupOf = (name: string): Group => (GENERAL.has(key(name)) ? 'liceu' : 'spec');
 
 export function parseReport(html: string): Report {
@@ -120,7 +140,24 @@ export function parseReport(html: string): Report {
     }
   }
 
+  const number = (value: string | undefined) => (Number(value) > 0 ? Number(value) : null);
+  const history = panels(between(html, 'note-2', 'note-3'), 'collaps2e').map(([index, content]) => ({
+    year: index + 1,
+    subjects: rows(content)
+      .filter((cells) => cells.length >= 4 && !key(cells[0]).startsWith('denumirea'))
+      .map(([name, sem1, sem2, annual]) => ({
+        name,
+        group: groupOf(name),
+        sem1: number(sem1),
+        sem2: number(sem2),
+        annual: number(annual),
+      })),
+  }));
+
   return {
+    year,
+    className: personal.get('grupa'),
+    history,
     semester: current.semester,
     absences: current.absences,
     subjects: current.found.map(({ name, marks }) => ({

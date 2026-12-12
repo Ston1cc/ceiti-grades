@@ -9,8 +9,9 @@ import {
 } from 'react';
 
 import { fetchReport } from './ceiti';
+import { diffReports, type Changes } from './changes';
 import { readPasted, type Report } from './parse';
-import { SAMPLE_REPORT } from './sample-data';
+import { SAMPLE_CHANGES, SAMPLE_REPORT } from './sample-data';
 import { onSharedPage } from './shared-page';
 import { clearAll, getIdnp, readCache, saveIdnp, writeCache } from './storage';
 
@@ -18,6 +19,8 @@ interface State {
   mode: 'loading' | 'signedOut' | 'live' | 'sample';
   report: Report | null;
   updatedAt: number | null;
+  /** Marks and absences that appeared at the latest update that had any. */
+  changes: Changes | null;
   refreshing: boolean;
   error: string | null;
 }
@@ -26,6 +29,7 @@ const signedOut: State = {
   mode: 'signedOut',
   report: null,
   updatedAt: null,
+  changes: null,
   refreshing: false,
   error: null,
 };
@@ -39,6 +43,15 @@ interface Store extends State {
 }
 
 const Context = createContext<Store | null>(null);
+
+/** Saves a fresh report together with what is new in it. */
+async function keep(report: Report) {
+  const previous = await readCache();
+  const updatedAt = Date.now();
+  const changes = diffReports(previous?.report, report, updatedAt) ?? previous?.changes ?? null;
+  writeCache({ report, updatedAt, changes });
+  return { report, updatedAt, changes };
+}
 
 export function GradesProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State>({ ...signedOut, mode: 'loading' });
@@ -54,9 +67,8 @@ export function GradesProvider({ children }: { children: ReactNode }) {
     try {
       const report = await fetchReport(value);
       if (mine !== session.current) return;
-      const updatedAt = Date.now();
-      writeCache({ report, updatedAt });
-      setState((s) => ({ ...s, report, updatedAt, refreshing: false }));
+      const saved = await keep(report);
+      setState((s) => ({ ...s, ...saved, refreshing: false }));
     } catch (error) {
       if (mine !== session.current) return;
       setState((s) => ({ ...s, refreshing: false, error: (error as Error).message }));
@@ -80,6 +92,7 @@ export function GradesProvider({ children }: { children: ReactNode }) {
               mode: 'live',
               report: saved?.report ?? null,
               updatedAt: saved?.updatedAt ?? null,
+              changes: saved?.changes ?? null,
               error: s.error,
             },
       );
@@ -89,12 +102,10 @@ export function GradesProvider({ children }: { children: ReactNode }) {
 
   useEffect(
     () =>
-      onSharedPage((page) => {
+      onSharedPage(async (page) => {
         try {
-          const report = readPasted(page);
-          const updatedAt = Date.now();
-          writeCache({ report, updatedAt });
-          setState({ ...signedOut, mode: 'live', report, updatedAt });
+          const saved = await keep(readPasted(page));
+          setState({ ...signedOut, mode: 'live', ...saved });
         } catch (error) {
           setState((s) => ({
             ...s,
@@ -109,22 +120,19 @@ export function GradesProvider({ children }: { children: ReactNode }) {
   /** Throws with a readable message when the college rejects the IDNP. */
   const signIn = async (value: string) => {
     const report = await fetchReport(value);
-    const updatedAt = Date.now();
     await saveIdnp(value);
-    writeCache({ report, updatedAt });
+    const saved = await keep(report);
     idnp.current = value;
-    setState({ ...signedOut, mode: 'live', report, updatedAt });
+    setState({ ...signedOut, mode: 'live', ...saved });
   };
 
   /** Web: the grade page arrives through the clipboard. Throws with a readable message. */
   const importPage = (text: string) => {
     const report = readPasted(text);
-    const updatedAt = Date.now();
-    writeCache({ report, updatedAt });
-    setState({ ...signedOut, mode: 'live', report, updatedAt });
+    keep(report).then((saved) => setState({ ...signedOut, mode: 'live', ...saved }));
   };
 
-  const showSample = () => setState({ ...signedOut, mode: 'sample', report: SAMPLE_REPORT });
+  const showSample = () => setState({ ...signedOut, mode: 'sample', report: SAMPLE_REPORT, changes: SAMPLE_CHANGES });
 
   const signOut = async () => {
     session.current += 1;

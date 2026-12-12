@@ -1,6 +1,7 @@
 import { File, Paths } from 'expo-file-system';
 import * as SecureStore from 'expo-secure-store';
 
+import type { Changes } from './changes';
 import type { Report } from './parse';
 
 const IDNP_KEY = 'idnp';
@@ -9,6 +10,7 @@ const cacheFile = () => new File(Paths.cache, 'report.json');
 export interface Saved {
   report: Report;
   updatedAt: number;
+  changes?: Changes | null;
 }
 
 export const getIdnp = () => SecureStore.getItemAsync(IDNP_KEY).catch(() => null);

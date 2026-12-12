@@ -1,6 +1,7 @@
 import { SymbolView } from 'expo-symbols';
-import { Children, type ReactNode } from 'react';
+import { Children, useRef, type ReactNode } from 'react';
 import {
+  Animated,
   Platform,
   Pressable,
   RefreshControl,
@@ -8,14 +9,20 @@ import {
   StyleSheet,
   Text,
   View,
+  type PressableProps,
+  type StyleProp,
   type TextProps,
   type TextStyle,
+  type ViewStyle,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useGlide, useReduceMotion } from '@/components/motion';
 import { useGrades } from '@/lib/store';
 import { useColors } from '@/lib/theme';
 
 const ramps = {
+  largeTitle: { fontSize: 34, fontWeight: '700' },
   title2: { fontSize: 22, fontWeight: '700' },
   headline: { fontSize: 17, fontWeight: '600' },
   body: { fontSize: 17 },
@@ -24,6 +31,7 @@ const ramps = {
 } satisfies Record<string, TextStyle>;
 
 export const rounded = Platform.select({ ios: 'ui-rounded', default: undefined });
+export const TAB_BAR = 62;
 
 export function T({
   ramp = 'body',
@@ -47,21 +55,57 @@ export function T({
   );
 }
 
-export function Screen({ children }: { children: ReactNode }) {
+/** A top-level screen. The web draws its own large title; iOS uses the system one. */
+export function Screen({ title, children }: { title?: string; children: ReactNode }) {
   const colors = useColors();
+  const insets = useSafeAreaInsets();
   const { mode, refreshing, refresh } = useGrades();
+  const web = Platform.OS === 'web';
   return (
     <ScrollView
+      contentInsetAdjustmentBehavior="automatic"
       refreshControl={
         mode === 'live' ? (
           <RefreshControl refreshing={refreshing} onRefresh={refresh} />
         ) : undefined
       }
-      contentInsetAdjustmentBehavior="automatic"
       style={{ backgroundColor: colors.background }}
-      contentContainerStyle={styles.screen}>
+      contentContainerStyle={[
+        styles.screen,
+        web && { paddingBottom: TAB_BAR + insets.bottom + 32 },
+        web && title ? { paddingTop: insets.top + 24 } : null,
+      ]}>
+      {web && title ? (
+        <T ramp="largeTitle" accessibilityRole="header" style={styles.pageTitle}>
+          {title}
+        </T>
+      ) : null}
       {children}
     </ScrollView>
+  );
+}
+
+/** Shrinks a little while held. */
+export function Press({
+  style,
+  children,
+  ...props
+}: Omit<PressableProps, 'style' | 'children'> & {
+  style?: StyleProp<ViewStyle>;
+  children: ReactNode;
+}) {
+  const reduce = useReduceMotion();
+  const scale = useRef(new Animated.Value(1)).current;
+  const to = (value: number) =>
+    Animated.spring(scale, { toValue: value, speed: 40, bounciness: 4, useNativeDriver: true }).start();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      {...props}
+      onPressIn={() => !reduce && to(0.96)}
+      onPressOut={() => to(1)}>
+      <Animated.View style={[style, { transform: [{ scale }] }]}>{children}</Animated.View>
+    </Pressable>
   );
 }
 
@@ -128,21 +172,35 @@ export function Row({
   );
 }
 
-/** A 0 to 10 scale. Orange marks anything under 7. */
+/** A 0 to 10 scale that grows into place. Orange marks anything under 7. */
 export function Bar({ value }: { value: number | null }) {
   const colors = useColors();
+  const width = useGlide(value ?? 0, 700);
   return (
     <View style={[styles.track, { backgroundColor: colors.fill }]}>
       <View
         style={[
           styles.fill,
           {
-            width: `${(value ?? 0) * 10}%`,
+            width: `${width * 10}%`,
             backgroundColor: value !== null && value < 7 ? colors.warn : colors.tint,
           },
         ]}
       />
     </View>
+  );
+}
+
+export function Average({ value, size = 76 }: { value: number | null; size?: number }) {
+  const shown = useGlide(value ?? 0);
+  return (
+    <T
+      number
+      accessibilityLabel={value === null ? 'fără medie' : value.toFixed(2)}
+      maxFontSizeMultiplier={1.3}
+      style={{ fontSize: size, fontWeight: '700' }}>
+      {value === null ? '-' : shown.toFixed(2)}
+    </T>
   );
 }
 
@@ -157,6 +215,7 @@ export function SampleNotice() {
 
 const styles = StyleSheet.create({
   screen: { padding: 16, paddingBottom: 40, gap: 28, width: '100%', maxWidth: 640, alignSelf: 'center' },
+  pageTitle: { paddingHorizontal: 4, marginBottom: -12 },
   section: { gap: 8 },
   inset: { paddingHorizontal: 16 },
   card: { borderRadius: 22, borderCurve: 'continuous', overflow: 'hidden' },

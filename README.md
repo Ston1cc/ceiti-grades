@@ -1,6 +1,6 @@
 # Note CEITI
 
-A small iPhone app that shows your CEITI grades and averages, and lets you try imaginary marks.
+An iPhone and web app for CEITI: grades and averages, history, goals, imaginary marks and the timetable.
 Personal project, not affiliated with or endorsed by CEITI.
 
 - You enter your IDNP once. It is stored in the iOS Keychain and sent only to `api.ceiti.md`.

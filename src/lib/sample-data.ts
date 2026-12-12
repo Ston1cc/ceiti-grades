@@ -1,5 +1,6 @@
 import type { Subject } from './averages';
-import type { Report } from './parse';
+import type { Changes } from './changes';
+import type { PastSubject, Report } from './parse';
 
 // Made-up data. No real student record belongs in this repository.
 
@@ -16,7 +17,46 @@ const SUBJECTS: Subject[] = [
   { id: 'sec', name: 'Securitate informațională', group: 'spec', marks: [6, 7, 6], assessment: { kind: 'examen' } },
 ];
 
+const past = (name: string, group: 'liceu' | 'spec', sem1: number, sem2: number): PastSubject => ({
+  name,
+  group,
+  sem1,
+  sem2,
+  annual: Math.floor((sem1 + sem2) * 50) / 100,
+});
+
+export const SAMPLE_CHANGES: Changes = {
+  at: Date.UTC(2026, 11, 10, 8),
+  subjects: [
+    { id: 'mat', name: 'Matematica', marks: [6] },
+    { id: 'web', name: 'Programare web', marks: [10] },
+  ],
+  unexcused: 2,
+  excused: 0,
+};
+
 export const SAMPLE_REPORT: Report = {
+  year: 3,
+  history: [
+    {
+      year: 1,
+      subjects: [
+        past('Matematica', 'liceu', 7.5, 7),
+        past('Limba străină', 'liceu', 9, 9.5),
+        past('Informatica', 'liceu', 8, 8.5),
+        past('Algoritmi', 'spec', 7.4, 8.1),
+      ],
+    },
+    {
+      year: 2,
+      subjects: [
+        past('Matematica', 'liceu', 6.8, 6.4),
+        past('Limba străină', 'liceu', 9.6, 9.5),
+        past('Informatica', 'liceu', 8.7, 9),
+        past('Programare orientată pe obiecte', 'spec', 8.2, 8.6),
+      ],
+    },
+  ],
   semester: 1,
   subjects: SUBJECTS,
   absences: { excused: 3, unexcused: 8 },

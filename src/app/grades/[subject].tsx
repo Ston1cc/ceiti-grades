@@ -1,7 +1,9 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
-import { Bar, Row, SampleNotice, Screen, Section, T } from '@/components/ui';
+import { HistoryChart } from '@/components/history-chart';
+import { Average, Bar, Row, SampleNotice, Screen, Section, T } from '@/components/ui';
+import { subjectHistory } from '@/lib/history';
 import { currentAverage, formatAverage, subjectAverage, tensNeeded } from '@/lib/averages';
 import { useReport } from '@/lib/store';
 import { useColors } from '@/lib/theme';
@@ -9,7 +11,8 @@ import { useColors } from '@/lib/theme';
 export default function SubjectScreen() {
   const { subject: id } = useLocalSearchParams<{ subject: string }>();
   const colors = useColors();
-  const subject = useReport().subjects.find((s) => s.id === id);
+  const report = useReport();
+  const subject = report.subjects.find((s) => s.id === id);
 
   if (!subject) {
     return (
@@ -23,6 +26,7 @@ export default function SubjectScreen() {
   const { assessment } = subject;
   const target = value === null ? null : Math.min(10, Math.floor(value) + 1);
   const needed = target === null ? null : tensNeeded(subject, target);
+  const evolution = subjectHistory(report, subject.name);
 
   return (
     <Screen>
@@ -31,9 +35,7 @@ export default function SubjectScreen() {
         <T ramp="title2" style={styles.center}>
           {subject.name}
         </T>
-        <T number style={styles.average} maxFontSizeMultiplier={1.3}>
-          {formatAverage(value)}
-        </T>
+        <Average value={value} size={64} />
         <View style={styles.bar}>
           <Bar value={value} />
         </View>
@@ -56,6 +58,12 @@ export default function SubjectScreen() {
           ))}
         </View>
       </Section>
+
+      {evolution.length > 1 ? (
+        <Section title="Evoluție">
+          <HistoryChart points={evolution} />
+        </Section>
+      ) : null}
 
       <Section
         title="Calcul"
@@ -102,7 +110,6 @@ function Line({ label, value }: { label: string; value: string }) {
 const styles = StyleSheet.create({
   hero: { alignItems: 'center', gap: 8 },
   center: { textAlign: 'center' },
-  average: { fontSize: 64, fontWeight: '700' },
   bar: { alignSelf: 'stretch', paddingHorizontal: 48 },
   marks: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, padding: 16 },
   mark: { minWidth: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },

@@ -6,6 +6,7 @@ import { AppTabs } from '@/components/app-tabs';
 import { SignIn } from '@/components/sign-in';
 import { T } from '@/components/ui';
 import { GradesProvider, useGrades } from '@/lib/store';
+import { TimetableProvider } from '@/lib/timetable';
 import { useColors } from '@/lib/theme';
 
 export default function Layout() {
@@ -46,7 +47,11 @@ function Gate() {
     );
   }
 
-  return <AppTabs />;
+  return (
+    <TimetableProvider>
+      <AppTabs />
+    </TimetableProvider>
+  );
 }
 
 const styles = StyleSheet.create({

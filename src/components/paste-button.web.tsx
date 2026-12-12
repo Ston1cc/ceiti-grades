@@ -40,7 +40,7 @@ export function PasteButton({ label }: { label: string }) {
       <Pressable
         accessibilityRole="button"
         onPress={paste}
-        style={[styles.button, { backgroundColor: colors.tint }]}>
+        style={[styles.button, { backgroundColor: colors.solid }]}>
         <T ramp="headline" style={styles.label}>
           {label}
         </T>

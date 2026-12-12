@@ -64,7 +64,7 @@ export function SignIn() {
           accessibilityRole="button"
           disabled={!script}
           onPress={copy}
-          style={[styles.button, { backgroundColor: script ? colors.tint : colors.fill }]}>
+          style={[styles.button, { backgroundColor: script ? colors.solid : colors.fill }]}>
           <T ramp="headline" style={{ color: script ? '#FFFFFF' : colors.secondary }}>
             Copiază scriptul
           </T>

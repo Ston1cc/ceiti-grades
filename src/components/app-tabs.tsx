@@ -7,16 +7,20 @@ export function AppTabs() {
   return (
     <NativeTabs tintColor={colors.tint}>
       <NativeTabs.Trigger name="(home)">
-        <NativeTabs.Trigger.Label>Media</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf="chart.bar.fill" md="bar_chart" />
+        <NativeTabs.Trigger.Label>Acasă</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf="house.fill" md="home" />
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="grades">
         <NativeTabs.Trigger.Label>Note</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="list.bullet.rectangle.fill" md="list" />
       </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="orar">
+        <NativeTabs.Trigger.Label>Orar</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf="calendar" md="calendar_month" />
+      </NativeTabs.Trigger>
       <NativeTabs.Trigger name="whatif">
-        <NativeTabs.Trigger.Label>Simulator</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf="slider.horizontal.3" md="tune" />
+        <NativeTabs.Trigger.Label>Plan</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf="target" md="track_changes" />
       </NativeTabs.Trigger>
     </NativeTabs>
   );
